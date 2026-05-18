@@ -11,15 +11,18 @@ import numpy as np
 # %% CELDA 3 - Cargar el modelo Stable Diffusion v1.5 en GPU
 print("Cargando modelo Stable Diffusion v1.5...")
 
+device = "cuda" if torch.cuda.is_available() else ("mps" if torch.backends.mps.is_available() else "cpu")
+dtype = torch.float16 if device == "cuda" else torch.float32
+
 pipe = StableDiffusionPipeline.from_pretrained(
     "stable-diffusion-v1-5/stable-diffusion-v1-5",
-    torch_dtype=torch.float16,
+    torch_dtype=dtype,
     safety_checker=None,
     requires_safety_checker=False,
 )
-pipe = pipe.to("cuda")
+pipe = pipe.to(device)
 
-print(" Modelo cargado en GPU.")
+print(f" Modelo cargado en {device.upper()}.")
 
 # %% CELDA 4 - Definir parámetros y callback de captura
 NUM_STEPS = 20
@@ -75,8 +78,8 @@ print("Decodificando latentes capturados...\n")
 decoded_images = {}
 
 for step_num in sorted(captured_latents.keys()):
-    # Mover latente a GPU con float16
-    latent = captured_latents[step_num].to(dtype=torch.float16, device="cuda")
+    # Mover latente al dispositivo y dtype correspondiente
+    latent = captured_latents[step_num].to(dtype=dtype, device=device)
 
     # Dividir por scaling_factor para revertir la escala interna
     latent_scaled = latent / scaling_factor

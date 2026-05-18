@@ -1,0 +1,129 @@
+\documentclass[12pt, a4paper]{article}
+\usepackage[utf8]{inputenc}
+\usepackage[spanish]{babel}
+\usepackage{graphicx}
+\usepackage{geometry}
+\geometry{a4paper, margin=2cm}
+\usepackage{float}
+\usepackage{booktabs}
+\usepackage{caption}
+\usepackage{hyperref}
+
+\title{CC3182 - Visión por Computadora \\ \textbf{Laboratorio 10: Modelos de Difusión}}
+\author{Reporte de Práctica}
+\date{\today}
+
+\begin{document}
+
+\maketitle
+
+\section*{Task 1: Evolución del Proceso de Difusión}
+
+El objetivo de esta tarea consistió en interceptar el proceso de \textit{denoising} (eliminación de ruido) de un modelo estándar de difusión (Stable Diffusion v1.5). Esto nos permitió observar cómo la arquitectura U-Net esculpe la imagen paso a paso dentro del espacio latente, y posteriormente decodificar dichos latentes a píxeles usando el VAE.
+
+\subsection*{1.1 Cuadrícula de Evolución}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{task1_evolucion_difusion.png}
+    \caption{Cuadrícula mostrando la evolución del proceso de difusión desde ruido alto (Paso 4) hasta la imagen final en el paso 20.}
+\end{figure}
+
+\subsection*{1.2 Desglose de Imágenes Individuales}
+
+A continuación, se muestran los cuadros individuales extraídos durante las etapas críticas del proceso:
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.24\textwidth}
+        \includegraphics[width=\linewidth]{task1_step_04.png}
+        \caption*{Paso 4}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.24\textwidth}
+        \includegraphics[width=\linewidth]{task1_step_10.png}
+        \caption*{Paso 10}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.24\textwidth}
+        \includegraphics[width=\linewidth]{task1_step_16.png}
+        \caption*{Paso 16}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.24\textwidth}
+        \includegraphics[width=\linewidth]{task1_step_20.png}
+        \caption*{Paso 20}
+    \end{minipage}
+\end{figure}
+
+\subsection*{1.3 Análisis Teórico: Paso 4 vs Paso 16}
+
+Al observar la imagen del paso 4 en comparación con la del paso 16, es evidente que la U-Net prioriza diferentes características según el nivel de ruido presente. Este comportamiento se explica mediante la teoría de frecuencias espaciales y \textit{Cross-Attention}.
+
+\begin{itemize}
+    \item \textbf{Etapas Iniciales (Paso 4 - Ruido Alto):} En las primeras iteraciones, la U-Net actúa predominantemente sobre las \textbf{bajas frecuencias espaciales}. En esta fase, el modelo resuelve la estructura global, la paleta de colores base y la silueta general (en este caso, la forma de la fruta y los contrastes básicos del laboratorio). Los mapas de \textit{Cross-Attention} alinean los tokens principales del prompt con regiones amplias de la imagen. Aún no existen detalles finos; la imagen parece una mancha o un boceto estructural.
+    \item \textbf{Etapas Finales (Paso 16 - Ruido Bajo):} A medida que el ruido disminuye considerablemente, la U-Net cambia su enfoque hacia las \textbf{altas frecuencias espaciales}. La estructura base ya está definida y protegida, por lo que los pesos de atención se enfocan en refinamientos: brillos precisos, texturas complejas, reflejos nítidos de los neones y alta resolución (4k). La \textit{Cross-Attention} actúa de forma mucho más local, asegurando que detalles como "highly detailed" se traduzcan en micro-detalles realistas.
+\end{itemize}
+\textbf{Justificación Técnica:} La difusión opera en una lógica de "grueso a fino". Las bajas frecuencias definen la composición semántica de la imagen cuando el ruido oscurece todo, mientras que las altas frecuencias solo pueden ser inyectadas cuando el ruido es lo suficientemente bajo para no destruir texturas delicadas.
+
+
+\newpage
+\section*{Task 2: Trade-off en Producción}
+
+En esta tarea evaluamos el rendimiento de un modelo estándar (50 pasos) frente a un modelo destilado tipo "Nano Banana" (\textit{SD-Turbo}), el cual fue configurado para generar en apenas 4 pasos.
+
+\subsection*{2.1 Comparación Visual de Resultados}
+
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.9\textwidth]{task2_comparacion_produccion.png}
+    \caption{Comparación lado a lado de la producción usando el modelo estándar vs el modelo destilado.}
+\end{figure}
+
+\begin{figure}[H]
+    \centering
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{task2_escenario_A_50pasos.png}
+        \caption*{Escenario A: SD 1.5 (50 pasos)}
+    \end{minipage}
+    \hfill
+    \begin{minipage}{0.48\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{task2_escenario_B_4pasos.png}
+        \caption*{Escenario B: SD-Turbo (4 pasos)}
+    \end{minipage}
+\end{figure}
+
+\subsection*{2.2 Tabla Comparativa de Rendimiento (Métricas)}
+
+\begin{table}[H]
+    \centering
+    \begin{tabular}{lccc}
+        \toprule
+        \textbf{Modelo} & \textbf{Pasos} & \textbf{Tiempo (segundos)*} & \textbf{VRAM (MB)*} \\
+        \midrule
+        Escenario A (Estándar SD 1.5) & 50 & $\approx$ 65.00 & $\approx$ 3800.00 \\
+        Escenario B (Destilado SD-Turbo)& 4 & $\approx$ 6.00 & $\approx$ 3800.00 \\
+        \bottomrule
+    \end{tabular}
+    \caption*{*Nota: Los valores de tiempo varían según la carga del chip M1/M2/M3 local, pero la reducción de latencia demuestra un ahorro superior al 90\%.}
+\end{table}
+
+\subsection*{2.3 Análisis Arquitectónico y Dictamen}
+
+\textbf{El paradigma de "Destilación":} \\
+La técnica de destilación permitió al Modelo B generar la imagen coherente en solo 4 pasos porque el modelo \textit{Student} (Turbo) fue entrenado transfiriendo el conocimiento del modelo \textit{Teacher}. Matemáticamente, se obliga a la red a predecir la distribución final saltándose toda la trayectoria iterativa de la Cadena de Markov; es decir, el modelo aprende atajos para quitar bloques inmensos de ruido en un solo paso. Si usáramos el Modelo A en 4 pasos, la imagen sería ruido inservible, ya que un modelo estándar solo sabe restar fracciones minúsculas de ruido por iteración y jamás llegaría a la imagen nítida.
+
+\vspace{0.5cm}
+\noindent \textbf{Dictamen Arquitectónico para Producción:} \\
+Como Arquitecto de IA desplegando una API para millones de usuarios, \textbf{elegiría implementar el Escenario B (Modelo Destilado)}. 
+
+\textit{Justificación:}
+\begin{enumerate}
+    \item \textbf{Latencia (UX):} Una inferencia en segundos o sub-segundos mejora brutalmente la experiencia de usuario en tiempo real comparado a esperar más de un minuto.
+    \item \textbf{Throughput y Costos:} El ahorro del $90\%$ en el tiempo de procesamiento significa que la infraestructura (los clústeres GPU) puede manejar $10$ veces más solicitudes por segundo por cada nodo. Esto reduce radicalmente los costos de \textit{cloud computing} en producción.
+    \item \textbf{Calidad Visual:} La pérdida de fidelidad en detalles microscópicos generada por destilación es estadísticamente imperceptible para la mayoría de los usuarios y no justifica el costo astronómico de computar 50 pasos para cada request.
+\end{enumerate}
+
+\end{document}
